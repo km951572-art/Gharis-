@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>غرس 🌱</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --g: #0b3d2e;
+      --g2: #14573f;
+      --gold: #d4af37;
+      --w: #fffdf6;
+      --bg: #0b3d2e;
+      --card: #fffdf6;
+      --tx: #14301f;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme=light]) {
+        --card: #10261c;
+        --tx: #f3ecd2;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      font-family: Tahoma, "Segoe UI", sans-serif;
+      color: var(--tx);
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      color: var(--gold);
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+    .logo {
+      text-align: center;
+      color: var(--w);
+      padding: 4px 12px 14px;
+    }
+    .logo h1 { margin: 0; font-size: 44px; color: var(--gold); }
+    .logo p { margin: 2px; opacity: .9; }
+    main {
+      max-width: 760px;
+      margin: auto;
+      padding: 0 12px 44px;
+      display: grid;
+      gap: 12px;
+    }
+    .c {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      border: 1px solid var(--gold);
+    }
+    h2 { margin: 0 0 8px; font-size: 18px; color: var(--gold); }
+    .big { font-size: 34px; font-weight: 700; color: var(--gold); }
+    button {
+      background: var(--g2);
+      color: #fff;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font: inherit;
+      cursor: pointer;
+    }
+    button.gd { background: var(--gold); color: #222; font-weight: 700; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    input, select {
+      font: inherit;
+      padding: 9px;
+      border-radius: 8px;
+      border: 1px solid var(--gold);
+      background: transparent;
+      color: inherit;
+    }
+    #wheelbox { position: relative; width: min(320px, 100%); margin: auto; }
+    canvas { width: 100%; height: auto; display: block; }
+    .ptr {
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 28px;
+      color: var(--gold);
+      text-shadow: 0 2px 6px #0008;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+    .slip-row { padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--gold) 25%, transparent); }
+    .slip-row:last-child { border-bottom: 0; }
+    li { padding: 4px 0; }
+    ul { margin: 0; padding-inline-start: 18px; }
+    .err { color: #c0392b; font-weight: 700; min-height: 20px; }
+    #modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #000a;
+      align-items: center;
+      justify-content: center;
+      z-index: 9;
+      padding: 16px;
+    }
+    #modal > div { max-width: 340px; text-align: center; }
+    .t { text-align: center; }
+    small { opacity: .78; }
+    #banner {
+      background: #7f1d1d;
+      color: #fff;
+      text-align: center;
+      padding: 10px 14px;
+      font-weight: 700;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="banner">تنبيه: يجب لصق إعدادات Firebase الصحيحة داخل الملف قبل مشاركة الرابط.</div>
+  <header><span id="gd"></span><span id="hd"></span></header>
+  <div class="logo">
+    <h1>غرس 🌱</h1>
+    <p>عبادة • التزام • صدقة</p>
+    <p><small>نتسابق في الطاعة، ونتعاون على الخير.</small></p>
+  </div>
+
+  <main>
+    <section class="c t">
+      <h2>العد التنازلي لرمضان 🌙</h2>
+      <div class="big" id="cd"></div>
+      <small>يتحدث تلقائيًا كل يوم</small>
+    </section>
+
+    <section class="c t">
+      <div class="row">
+        <span>أنا: <b id="who"></b> <button id="out" type="button">خروج</button></span>
+        <button id="mute" type="button">🔊 الصوت</button>
+      </div>
+      <p>الدور على: <b id="turn">—</b></p>
+      <div id="wheelbox">
+        <span class="ptr">▼</span>
+        <canvas id="cv" width="640" height="640"></canvas>
+      </div><br>
+      <button class="gd" id="spin" type="button">لف العجلة</button>
+      <p>العبادة المختارة: <b id="pick">—</b></p>
+    </section>
+
+    <section class="c">
+      <h2>المزايدة الحالية 🔥</h2>
+      <div class="big t" id="price">5 جنيه</div>
+      <p class="t">⏳ الوقت المتبقي للمزايدة: <b id="bt">—</b> <small>(الحد الأقصى 30 جنيه)</small></p>
+      <div class="row">
+        <input id="amt" type="number" min="5" max="30" placeholder="مزايدتك بالجنيه">
+        <button class="gd" id="bid" type="button">زايد</button>
+      </div>
+      <p class="err" id="err"></p>
+      <ul id="bids"></ul>
+    </section>
+
+    <section class="c">
+      <h2>التقصير والصدقات</h2>
+      <small>سجّل عدد مرات تقصيرك بأمانة. الصدقة = السعر × عدد المرات، والتبرع يدويًا عبر Vodafone Cash.</small>
+      <div id="slips"></div>
+    </section>
+
+    <section class="c" id="adm" hidden>
+      <h2>لوحة المسؤول</h2>
+      <div class="row">
+        <input id="np" placeholder="اسم جديد">
+        <button id="add" type="button">إضافة</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <select id="rm"></select>
+        <button id="del" type="button">حذف الاسم</button>
+        <button id="wd" type="button">سحب آخر مزايدة</button>
+        <button id="rs" type="button">أسبوع جديد</button>
+        <button id="rst" type="button" style="background:#c0392b">🗑️ إعادة ضبط الموقع</button>
+      </div>
+      <h2 style="margin-top:12px">سجل الأحداث</h2>
+      <ul id="log"></ul>
+    </section>
+  </main>
+
+  <div id="lg" style="position:fixed;inset:0;background:#0b3d2e;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px">
+    <div class="c t" style="width:min(340px,92%)">
+      <h2>غرس 🌱 — الدخول</h2>
+      <select id="ln" style="width:100%"></select><br><br>
+      <input id="lp" type="password" inputmode="numeric" placeholder="الرقم السري" style="width:100%">
+      <p class="err" id="le"></p>
+      <button class="gd" id="lb" type="button">دخول</button>
+      <p><small>أول مرة؟ اللي تكتبه هيبقى رقمك السري. خالد يدخل الأول.</small></p>
+    </div>
+  </div>
+
+  <div id="modal">
+    <div class="c">
+      <h2>لديك فرصة أخيرة!</h2>
+      <p>لو العبادة صعبة عليك، تقدر تلف مرة إضافية. القرار قرارك!</p>
+      <div class="big" id="sec">20</div>
+      <button class="gd" id="again" type="button">لف مرة أخرى</button>
+      <button id="keep" type="button">الاحتفاظ بالاختيار</button>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyAEMDPv2FuAC1LRTvYLboR1BCGaB9IcWls",
+      authDomain: "gharis-54975.firebaseapp.com",
+      databaseURL: "https://gharis-54975-default-rtdb.firebaseio.com",
+      projectId: "gharis-54975",
+      appId: "1:214347357694:web:e7875d5843f7aa702234af"
+    };
+
+    const ADMIN_NAME = "خالد حربي";
+    const W = [
+      "صلاة الفجر في وقتها", "أذكار الصباح", "أذكار المساء", "ورد القرآن اليومي",
+      "صلاة الوتر", "صيام الاثنين", "صيام الخميس", "صلاة الجماعة",
+      "قيام الليل", "السنن الرواتب"
+    ];
+    const $ = id => document.getElementById(id);
+    const WEEK = 6048e5;
+    const RAM = new Date("2027-02-08T00:00:00+02:00");
+    const dflt = () => ({
+      people: [ADMIN_NAME, "مروان شوقي", "محمد ياسر", "حسام الباز", "محمد حازم"],
+      done: [], turn: null, w: null, bids: [], final: false,
+      respinUntil: 0, respinUsed: false, start: 0, log: [], slips: {}, paid: {}, bidEnd: 0, pins: {}
+    });
+
+    let S = dflt(), muted = false, rot = 0, spinning = false, ref = null, ready = false;
+    let me = "", authed = false, ac = null;
+
+    function ensureAudio() {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === "suspended") ac.resume().catch(() => {});
+    }
+    function tone(f, d, t = "sine", delay = 0) {
+      if (muted || !ac) return;
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = t; o.frequency.value = f;
+      o.connect(g); g.connect(ac.destination);
+      const s = ac.currentTime + delay;
+      g.gain.setValueAtTime(.14, s);
+      g.gain.exponentialRampToValueAtTime(.001, s + d);
+      o.start(s); o.stop(s + d);
+    }
+    const sfx = {
+      spin: () => { for (let i = 0; i < 20; i++) tone(300 + i * 9, .05, "square", i * .11); },
+      stop: () => { tone(660, .2, "triangle"); tone(880, .35, "triangle", .15); },
+      err: () => tone(150, .3, "sawtooth"),
+      wk: () => { tone(523, .2); tone(659, .2, "sine", .2); tone(784, .35, "sine", .4); },
+      win: () => { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, .22, "triangle", i * .12)); }
+    };
+
+    const ts = () => new Date().toLocaleString("ar-EG", { timeZone: "Africa/Cairo" });
+    function dates() {
+      const n = new Date();
+      $("gd").textContent = n.toLocaleDateString("ar-EG", { dateStyle: "long", timeZone: "Africa/Cairo" });
+      $("hd").textContent = new Intl.DateTimeFormat("ar-EG-u-ca-islamic-umalqura", { dateStyle: "long", timeZone: "Africa/Cairo" }).format(n);
+      $("cd").textContent = Math.max(0, Math.ceil((RAM - n) / 864e5)) + " يوم";
+    }
+
+    function draw() {
+      const c = $("cv"), x = c.getContext("2d"), r = 320, seg = Math.PI * 2 / W.length;
+      x.clearRect(0, 0, 640, 640);
+      x.save(); x.translate(r, r); x.rotate(rot);
+      W.forEach((t, i) => {
+        x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, r - 6, i * seg, (i + 1) * seg);
+        x.fillStyle = i % 2 ? "#14573f" : "#0b3d2e"; x.fill();
+        x.strokeStyle = "#d4af37"; x.lineWidth = 3; x.stroke();
+        x.save(); x.rotate((i + .5) * seg);
+        x.fillStyle = "#fffdf6"; x.font = "bold 24px Tahoma"; x.textAlign = "right";
+        x.fillText(t.length > 14 ? t.slice(0, 14) + "…" : t, r - 24, 8);
+        x.restore();
+      });
+      x.beginPath(); x.arc(0, 0, 26, 0, Math.PI * 2); x.fillStyle = "#d4af37"; x.fill();
+      x.restore();
+    }
+
+    const angFor = i => -Math.PI / 2 - (i + .5) * (Math.PI * 2 / W.length);
+    function animate(i, cb) {
+      spinning = true; ensureAudio(); sfx.spin();
+      const from = rot % (Math.PI * 2), to = angFor(i) + Math.PI * 2 * 6, t0 = performance.now(), D = 4200;
+      (function f(t) {
+        const p = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - p, 3);
+        rot = from + (to - from) * e; draw();
+        if (p < 1) requestAnimationFrame(f);
+        else { rot = angFor(i); spinning = false; sfx.stop(); draw(); cb && cb(); }
+      })(t0);
+    }
+
+    function normalizeState(raw) {
+      const base = dflt();
+      const merged = Object.assign(base, raw || {});
+      merged.people = Array.isArray(merged.people) && merged.people.length ? merged.people : base.people;
+      merged.done = Array.isArray(merged.done) ? merged.done : [];
+      merged.bids = Array.isArray(merged.bids) ? merged.bids : [];
+      merged.log = Array.isArray(merged.log) ? merged.log : [];
+      merged.slips = merged.slips && typeof merged.slips === "object" ? merged.slips : {};
+      merged.paid = merged.paid && typeof merged.paid === "object" ? merged.paid : {};
+      merged.pins = merged.pins && typeof merged.pins === "object" ? merged.pins : {};
+      return merged;
+    }
+
+    function save(msg) {
+      if (msg) S.log.unshift(ts() + " — " + msg);
+      S.log = S.log.slice(0, 60);
+      render();
+      if (ref) ref.set(JSON.parse(JSON.stringify(S))).catch(() => {});
+    }
+
+    function pickTurn() {
+      let left = S.people.filter(p => !S.done.includes(p));
+      if (!left.length) { S.done = []; left = S.people.slice(); }
+      S.turn = left[Math.floor(Math.random() * left.length)];
+      S.w = null; S.bids = []; S.final = false; S.respinUsed = false; S.respinUntil = 0; S.start = Date.now();
+      save("بدأ أسبوع جديد، الدور على " + S.turn);
+      sfx.wk();
+    }
+
+    const cur = () => S.bids.length ? Number(S.bids[S.bids.length - 1].a) || 0 : 0;
+
+    function syncSelectOptions(selectEl, list) {
+      const prev = selectEl.value;
+      const current = [...selectEl.options].map(o => o.value);
+      if (current.length !== list.length || current.some((v, i) => v !== list[i])) {
+        selectEl.innerHTML = "";
+        list.forEach(p => {
+          const opt = document.createElement("option");
+          opt.value = p; opt.textContent = p;
+          selectEl.appendChild(opt);
+        });
+      }
+      if (list.includes(prev)) selectEl.value = prev;
+    }
+
+    function renderTimers() {
+      const rem = S.bidEnd - Date.now(), ended = S.bidEnd && rem <= 0;
+      $("bt").textContent = !S.bidEnd ? "—" : ended ? "انتهى الوقت" :
+        Math.floor(rem / 6e4) + ":" + String(Math.floor(rem / 1e3) % 60).padStart(2, "0");
+      $("bid").disabled = !!ended || cur() >= 30;
+      const open = me && me === S.turn && S.w != null && !S.final && !S.respinUsed && Date.now() < S.respinUntil;
+      $("modal").style.display = open ? "flex" : "none";
+      if (open) $("sec").textContent = Math.max(0, Math.ceil((S.respinUntil - Date.now()) / 1e3));
+    }
+
+    function render() {
+      $("who").textContent = me || "—";
+      $("lg").style.display = authed ? "none" : "flex";
+      syncSelectOptions($("ln"), S.people);
+      syncSelectOptions($("rm"), S.people);
+
+      $("turn").textContent = S.turn || "—";
+      $("pick").textContent = S.w != null ? W[S.w] : "—";
+      $("price").textContent = (S.bids.length ? "👑 " : "") + (cur() || 5) + " جنيه";
+
+      $("bids").innerHTML = "";
+      S.bids.forEach((b, i) => {
+        const li = document.createElement("li");
+        li.textContent = (i === S.bids.length - 1 ? "👑 " : "") + b.n + " — " + b.a + " جنيه";
+        $("bids").appendChild(li);
+      });
+
+      const canSpin = me && me === S.turn && S.w == null && !spinning;
+      $("spin").disabled = !canSpin;
+      $("spin").textContent = S.turn ? (S.w == null ? "لف العجلة" : "العجلة مقفلة هذا الأسبوع") : "…";
+
+      $("adm").hidden = !(authed && me === ADMIN_NAME);
+      $("log").innerHTML = "";
+      S.log.forEach(l => {
+        const li = document.createElement("li");
+        li.textContent = l;
+        $("log").appendChild(li);
+      });
+
+      const p = cur() || 5;
+      $("slips").innerHTML = "";
+      S.people.forEach(n => {
+        const k = Number(S.slips[n]) || 0, due = k * p, paid = Number(S.paid[n]) || 0;
+        const row = document.createElement("div");
+        row.className = "row slip-row";
+        const nameEl = document.createElement("b"); nameEl.textContent = n;
+        const s1 = document.createElement("span"); s1.textContent = "تقصير: " + k;
+        const s2 = document.createElement("span"); s2.textContent = "المستحق: " + due;
+        const s3 = document.createElement("span"); s3.textContent = "المتبقي: " + Math.max(0, due - paid);
+        row.append(nameEl, s1, s2, s3);
+        if (n === me && authed) {
+          const a = document.createElement("button"); a.type = "button"; a.textContent = "+ تقصير";
+          a.onclick = () => { S.slips[n] = k + 1; save(); };
+          const b = document.createElement("button"); b.type = "button"; b.textContent = "تم التبرع";
+          b.onclick = () => { S.paid[n] = due; save(n + " أكّد التبرع بـ " + due + " جنيه"); };
+          row.append(a, b);
+        }
+        $("slips").appendChild(row);
+      });
+      renderTimers();
+    }
+
+    const sha = async s => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("gharas" + s)))]
+      .map(b => b.toString(16).padStart(2, "0")).join("");
+
+    function ok(n, h) {
+      me = n; authed = true;
+      try { localStorage.setItem("gs", JSON.stringify({ n, h })); } catch (e) {}
+      render();
+    }
+
+    $("lb").onclick = async () => {
+      ensureAudio();
+      const n = $("ln").value, p = $("lp").value.trim();
+      if (p.length < 4) { $("le").textContent = "الرقم السري 4 أرقام على الأقل"; return; }
+      const h = await sha(p);
+      if (!S.pins[n]) { S.pins[n] = h; save(n + " سجّل دخوله لأول مرة"); }
+      else if (S.pins[n] !== h) { $("le").textContent = "الرقم السري غلط"; return; }
+      $("le").textContent = ""; $("lp").value = ""; ok(n, h);
+    };
+
+    $("out").onclick = () => {
+      authed = false; me = "";
+      try { localStorage.removeItem("gs"); } catch (e) {}
+      render();
+    };
+
+    function tryAuto() {
+      if (authed) return;
+      try {
+        const g = JSON.parse(localStorage.getItem("gs") || "null");
+        if (g && S.people.includes(g.n) && S.pins[g.n] === g.h) ok(g.n, g.h);
+      } catch (e) {}
+    }
+
+    function fbBid(a) {
+      if (!ref) {
+        S.bids.push({ n: me, a });
+        save(me + " زايد بـ " + a + " جنيه");
+        sfx.win();
+        return;
+      }
+      ref.transaction(curr => {
+        const st = normalizeState(curr);
+        const cu = st.bids.length ? Number(st.bids[st.bids.length - 1].a) || 0 : 0;
+        if (a <= cu || a > 30 || a < 5) return;
+        st.bids.push({ n: me, a });
+        st.log.unshift(ts() + " — " + me + " زايد بـ " + a + " جنيه");
+        st.log = st.log.slice(0, 60);
+        return st;
+      }, (err, committed) => {
+        if (err) { $("err").textContent = "تعذر إرسال المزايدة، حاول مرة أخرى."; sfx.err(); return; }
+        if (!committed) { $("err").textContent = "المزايدة لازم تكون أعلى من السعر الحالي!"; sfx.err(); return; }
+        sfx.win();
+      });
+    }
+
+    $("mute").onclick = () => { muted = !muted; $("mute").textContent = muted ? "🔇 صامت" : "🔊 الصوت"; };
+    $("spin").onclick = () => {
+      ensureAudio();
+      if (me !== S.turn || S.w != null || spinning) return;
+      const i = Math.floor(Math.random() * W.length);
+      animate(i, () => { S.w = i; S.bidEnd = Date.now() + 18e5; S.respinUntil = Date.now() + 2e4; save(S.turn + " لفّ العجلة: " + W[i]); });
+    };
+    $("again").onclick = () => {
+      if (S.respinUsed) return;
+      S.respinUsed = true; S.final = true;
+      const i = Math.floor(Math.random() * W.length);
+      $("modal").style.display = "none";
+      animate(i, () => { S.w = i; S.bidEnd = Date.now() + 18e5; save(S.turn + " أعاد اللف: " + W[i]); });
+    };
+    $("keep").onclick = () => { S.final = true; save(S.turn + " احتفظ باختياره"); };
+
+    $("bid").onclick = () => {
+      ensureAudio(); $("err").textContent = "";
+      const a = Number($("amt").value);
+      if (!me || !authed) { $("err").textContent = "سجّل دخولك أولًا"; return sfx.err(); }
+      if (S.w == null) { $("err").textContent = "لم تُختر عبادة بعد"; return sfx.err(); }
+      if (S.bidEnd && Date.now() > S.bidEnd) { $("err").textContent = "انتهى وقت المزايدة!"; return sfx.err(); }
+      if (!Number.isFinite(a) || a < 5) { $("err").textContent = "أقل مزايدة 5 جنيه"; return sfx.err(); }
+      if (a > 30) { $("err").textContent = "أعلى حد للمزايدة 30 جنيه!"; return sfx.err(); }
+      if (a <= cur()) { $("err").textContent = "المزايدة لازم تكون أعلى من السعر الحالي!"; return sfx.err(); }
+      $("amt").value = ""; fbBid(a);
+    };
+
+    $("add").onclick = () => {
+      const n = $("np").value.trim();
+      if (n && !S.people.includes(n)) { S.people.push(n); $("np").value = ""; save("أُضيف " + n); }
+    };
+    $("del").onclick = () => {
+      const n = $("rm").value;
+      if (n === ADMIN_NAME) return;
+      S.people = S.people.filter(p => p !== n);
+      save("حُذف " + n);
+    };
+    $("wd").onclick = () => { const b = S.bids.pop(); if (b) save("سُحبت مزايدة " + b.n + " (" + b.a + ")"); };
+    $("rs").onclick = () => { if (S.turn && !S.done.includes(S.turn)) S.done.push(S.turn); pickTurn(); };
+
+    let rc = 0; const RT = "🗑️ إعادة ضبط الموقع";
+    $("rst").onclick = () => {
+      if (!rc) { rc = 1; $("rst").textContent = "⚠️ اضغط مرة تانية للتأكيد"; setTimeout(() => { rc = 0; $("rst").textContent = RT; }, 5e3); return; }
+      rc = 0; $("rst").textContent = RT;
+      const pins = S.pins; S = dflt(); S.pins = pins; S.log = [ts() + " — تمت إعادة ضبط الموقع بالكامل"];
+      pickTurn();
+    };
+
+    setInterval(() => {
+      dates();
+      if (!ready) return;
+      if (S.w != null && !S.final && S.respinUntil && Date.now() > S.respinUntil && me === S.turn) {
+        S.final = true; save("انتهت المهلة وتثبّتت العبادة");
+      }
+      if (!S.turn && me === S.people[0]) pickTurn();
+      if (S.turn && S.start && Date.now() > S.start + WEEK && me === S.people[0]) {
+        if (!S.done.includes(S.turn)) S.done.push(S.turn);
+        pickTurn();
+      }
+      if (!spinning) renderTimers();
+    }, 1000);
+
+    dates(); draw(); render();
+
+    if (firebaseConfig.apiKey === "PASTE" || !firebaseConfig.databaseURL) {
+      $("banner").style.display = "block";
+    } else {
+      firebase.initializeApp(firebaseConfig);
+      ref = firebase.database().ref("gharas/state");
+      ref.on("value", sn => {
+        const d = sn.val();
+        if (d) {
+          const oldW = S.w, oldBids = S.bids.length;
+          S = normalizeState(d);
+          ready = true; tryAuto();
+          if (S.bids.length > oldBids && S.bids[S.bids.length - 1].n !== me) sfx.win();
+          if (S.w != null && S.w !== oldW && !spinning && me !== S.turn) animate(S.w, render);
+          else if (!spinning) { if (S.w != null) rot = angFor(S.w); draw(); render(); }
+        } else {
+          ready = true; S = dflt(); save();
+        }
+      });
+    }
+  </script>
+</body>
+</html>
